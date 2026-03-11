@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>METER — The Signal Is Coming</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;700&display=swap');
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface-2: #1a1a1a;
+    --red: #ff1744;
+    --red-glow: rgba(255, 23, 68, 0.3);
+    --cyan: #00e5ff;
+    --cyan-glow: rgba(0, 229, 255, 0.15);
+    --white: #f0f0f0;
+    --gray: #888;
+    --dark-gray: #333;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: 'Space Grotesk', -apple-system, sans-serif;
+    overflow-x: hidden;
+    cursor: crosshair;
+  }
+
+  /* Scanline overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: repeating-linear-gradient(
+      transparent,
+      transparent 2px,
+      rgba(0, 0, 0, 0.03) 2px,
+      rgba(0, 0, 0, 0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Glitch keyframes */
+  @keyframes glitch {
+    0% { transform: translate(0); }
+    20% { transform: translate(-3px, 3px); }
+    40% { transform: translate(-3px, -3px); }
+    60% { transform: translate(3px, 3px); }
+    80% { transform: translate(3px, -3px); }
+    100% { transform: translate(0); }
+  }
+
+  @keyframes glitch-color {
+    0% { text-shadow: 2px 0 var(--cyan), -2px 0 var(--red); }
+    25% { text-shadow: -2px 0 var(--cyan), 2px 0 var(--red); }
+    50% { text-shadow: 2px 2px var(--cyan), -2px -2px var(--red); }
+    75% { text-shadow: -2px 2px var(--cyan), 2px -2px var(--red); }
+    100% { text-shadow: 2px 0 var(--cyan), -2px 0 var(--red); }
+  }
+
+  @keyframes flicker {
+    0%, 100% { opacity: 1; }
+    41% { opacity: 1; }
+    42% { opacity: 0.8; }
+    43% { opacity: 1; }
+    45% { opacity: 0.3; }
+    46% { opacity: 1; }
+  }
+
+  @keyframes pulse-red {
+    0%, 100% { box-shadow: 0 0 20px var(--red-glow); }
+    50% { box-shadow: 0 0 40px var(--red-glow), 0 0 80px rgba(255, 23, 68, 0.1); }
+  }
+
+  @keyframes scroll-matrix {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100vh); }
+  }
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(40px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes type {
+    from { width: 0; }
+    to { width: 100%; }
+  }
+
+  @keyframes blink-caret {
+    50% { border-color: transparent; }
+  }
+
+  /* Matrix rain background */
+  .matrix-rain {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.04;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    color: var(--red);
+    overflow: hidden;
+  }
+
+  .matrix-column {
+    position: absolute;
+    top: -100%;
+    animation: scroll-matrix linear infinite;
+    white-space: pre;
+    line-height: 1.4;
+  }
+
+  /* ===== HERO ===== */
+  .hero {
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2rem;
+    z-index: 1;
+  }
+
+  .hero-overline {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 2rem;
+    animation: flicker 3s infinite;
+  }
+
+  .hero-title {
+    font-size: clamp(5rem, 15vw, 12rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 0.9;
+    margin-bottom: 0.5rem;
+    animation: glitch-color 3s infinite;
+    position: relative;
+  }
+
+  .hero-title::before,
+  .hero-title::after {
+    content: 'METER';
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+  }
+
+  .hero-title::before {
+    color: var(--cyan);
+    z-index: -1;
+    animation: glitch 0.3s cubic-bezier(.25, .46, .45, .94) infinite;
+    clip-path: polygon(0 0, 100% 0, 100% 45%, 0 45%);
+  }
+
+  .hero-title::after {
+    color: var(--red);
+    z-index: -1;
+    animation: glitch 0.3s cubic-bezier(.25, .46, .45, .94) infinite reverse;
+    clip-path: polygon(0 55%, 100% 55%, 100% 100%, 0 100%);
+  }
+
+  .hero-exe {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: clamp(1rem, 3vw, 1.5rem);
+    color: var(--gray);
+    letter-spacing: 0.3em;
+    margin-bottom: 3rem;
+  }
+
+  .hero-exe span {
+    color: var(--red);
+  }
+
+  .hero-tagline {
+    font-size: clamp(1.1rem, 2.5vw, 1.4rem);
+    font-weight: 300;
+    color: var(--gray);
+    max-width: 500px;
+    line-height: 1.6;
+  }
+
+  .scroll-indicator {
+    position: absolute;
+    bottom: 2rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--dark-gray);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    animation: flicker 4s infinite;
+  }
+
+  .scroll-indicator::after {
+    content: '';
+    display: block;
+    width: 1px;
+    height: 40px;
+    background: linear-gradient(to bottom, var(--red), transparent);
+    margin: 1rem auto 0;
+  }
+
+  /* ===== SECTIONS ===== */
+  section {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 6rem 2rem;
+  }
+
+  .section-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.5em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .section-label::before {
+    content: '';
+    width: 30px;
+    height: 1px;
+    background: var(--red);
+  }
+
+  .section-title {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin-bottom: 2rem;
+  }
+
+  .section-text {
+    font-size: 1.05rem;
+    line-height: 1.8;
+    color: var(--gray);
+    max-width: 700px;
+  }
+
+  .section-text strong {
+    color: var(--white);
+    font-weight: 500;
+  }
+
+  .section-text em {
+    color: var(--red);
+    font-style: normal;
+  }
+
+  /* ===== IDENTITY SECTION ===== */
+  .identity-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin-top: 3rem;
+  }
+
+  .identity-card {
+    background: var(--surface);
+    border: 1px solid var(--dark-gray);
+    border-radius: 2px;
+    padding: 2rem;
+    transition: all 0.3s ease;
+  }
+
+  .identity-card:hover {
+    border-color: var(--red);
+    box-shadow: 0 0 30px rgba(255, 23, 68, 0.05);
+  }
+
+  .identity-card h3 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 0.75rem;
+  }
+
+  .identity-card p {
+    font-size: 1.3rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .identity-card .detail {
+    font-size: 0.85rem;
+    color: var(--gray);
+    margin-top: 0.5rem;
+    line-height: 1.5;
+  }
+
+  /* ===== SONIC DNA ===== */
+  .sonic-dna {
+    margin-top: 3rem;
+  }
+
+  .dna-strand {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.5rem 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+  }
+
+  .dna-marker {
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--red);
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--red);
+    flex-shrink: 0;
+  }
+
+  .dna-content h3 {
+    font-size: 1.1rem;
+    font-weight: 500;
+    margin-bottom: 0.3rem;
+  }
+
+  .dna-content p {
+    font-size: 0.9rem;
+    color: var(--gray);
+    line-height: 1.5;
+  }
+
+  /* ===== COMPARISON ===== */
+  .comparison {
+    margin-top: 3rem;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 2rem;
+    align-items: start;
+  }
+
+  .comp-col {
+    background: var(--surface);
+    border: 1px solid var(--dark-gray);
+    border-radius: 2px;
+    padding: 2rem;
+  }
+
+  .comp-col h3 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--dark-gray);
+  }
+
+  .comp-col ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .comp-col li {
+    font-size: 0.9rem;
+    color: var(--gray);
+    padding-left: 1rem;
+    position: relative;
+  }
+
+  .comp-col li::before {
+    content: '>';
+    position: absolute;
+    left: 0;
+    color: var(--red);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+  }
+
+  .comp-divider {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding-top: 3rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--dark-gray);
+    letter-spacing: 0.2em;
+  }
+
+  .comp-divider::before,
+  .comp-divider::after {
+    content: '';
+    width: 1px;
+    height: 40px;
+    background: var(--dark-gray);
+  }
+
+  .comp-center {
+    background: var(--surface);
+    border: 1px solid var(--red);
+    border-radius: 2px;
+    padding: 2rem;
+    animation: pulse-red 3s infinite;
+  }
+
+  .comp-center h3 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgba(255, 23, 68, 0.2);
+  }
+
+  .comp-center li::before {
+    color: var(--red) !important;
+  }
+
+  /* ===== MANIFESTO ===== */
+  .manifesto-block {
+    margin-top: 3rem;
+    padding: 3rem;
+    background: var(--surface);
+    border-left: 2px solid var(--red);
+    position: relative;
+  }
+
+  .manifesto-block::before {
+    content: '"';
+    position: absolute;
+    top: 1rem;
+    left: 1.5rem;
+    font-size: 4rem;
+    color: rgba(255, 23, 68, 0.15);
+    font-family: Georgia, serif;
+    line-height: 1;
+  }
+
+  .manifesto-text {
+    font-size: 1.3rem;
+    line-height: 1.8;
+    font-weight: 300;
+    color: var(--white);
+    font-style: italic;
+  }
+
+  .manifesto-text strong {
+    font-weight: 600;
+    color: var(--red);
+    font-style: normal;
+  }
+
+  /* ===== TIMELINE ===== */
+  .timeline {
+    margin-top: 3rem;
+    position: relative;
+  }
+
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 19px;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: linear-gradient(to bottom, var(--red), var(--dark-gray), transparent);
+  }
+
+  .timeline-item {
+    display: flex;
+    gap: 2rem;
+    padding: 1.5rem 0;
+    position: relative;
+  }
+
+  .timeline-dot {
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--red);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: var(--bg);
+    z-index: 1;
+  }
+
+  .timeline-dot-inner {
+    width: 8px;
+    height: 8px;
+    background: var(--red);
+    border-radius: 50%;
+  }
+
+  .timeline-content h3 {
+    font-size: 1rem;
+    font-weight: 500;
+    margin-bottom: 0.3rem;
+  }
+
+  .timeline-content .date {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--red);
+    letter-spacing: 0.1em;
+    margin-bottom: 0.5rem;
+  }
+
+  .timeline-content p {
+    font-size: 0.9rem;
+    color: var(--gray);
+    line-height: 1.5;
+  }
+
+  /* ===== WAVEFORM ===== */
+  .waveform-container {
+    margin-top: 3rem;
+    background: var(--surface);
+    border: 1px solid var(--dark-gray);
+    border-radius: 2px;
+    padding: 2rem;
+    overflow: hidden;
+  }
+
+  .waveform {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    height: 80px;
+  }
+
+  .waveform-bar {
+    width: 3px;
+    background: var(--red);
+    border-radius: 1px;
+    animation: wave 1.5s ease-in-out infinite;
+    opacity: 0.7;
+  }
+
+  @keyframes wave {
+    0%, 100% { transform: scaleY(0.3); }
+    50% { transform: scaleY(1); }
+  }
+
+  .waveform-label {
+    text-align: center;
+    margin-top: 1.5rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--dark-gray);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+  }
+
+  /* ===== CTA ===== */
+  .cta-section {
+    text-align: center;
+    padding: 8rem 2rem;
+  }
+
+  .cta-title {
+    font-size: clamp(2.5rem, 6vw, 4rem);
+    font-weight: 700;
+    margin-bottom: 2rem;
+    animation: glitch-color 4s infinite;
+  }
+
+  .cta-links {
+    display: flex;
+    gap: 1.5rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 2rem;
+  }
+
+  .cta-link {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--white);
+    text-decoration: none;
+    padding: 1rem 2.5rem;
+    border: 1px solid var(--red);
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cta-link::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: var(--red);
+    transition: left 0.3s ease;
+    z-index: -1;
+  }
+
+  .cta-link:hover::before {
+    left: 0;
+  }
+
+  .cta-link:hover {
+    color: var(--white);
+  }
+
+  /* ===== FOOTER ===== */
+  .footer {
+    text-align: center;
+    padding: 3rem 2rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.03);
+  }
+
+  .footer-text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--dark-gray);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+  }
+
+  .footer-text span {
+    color: var(--red);
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 768px) {
+    .identity-grid { grid-template-columns: 1fr; }
+    .comparison { grid-template-columns: 1fr; }
+    .comp-divider { flex-direction: row; padding: 0; }
+    .comp-divider::before, .comp-divider::after { width: 40px; height: 1px; }
+    section { padding: 4rem 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Matrix rain background -->
+<div class="matrix-rain" id="matrixRain"></div>
+
+<!-- ===== HERO ===== -->
+<header class="hero">
+  <div class="hero-overline">// signal intercepted</div>
+  <h1 class="hero-title">METER</h1>
+  <div class="hero-exe">.<span>exe</span></div>
+  <p class="hero-tagline">Where the voltage meets the void. A new frequency is emerging from the static.</p>
+  <div class="scroll-indicator">scroll to execute</div>
+</header>
+
+<!-- ===== WHAT IS METER ===== -->
+<section>
+  <div class="section-label">001 — Identity</div>
+  <h2 class="section-title">Not a band.<br>A signal.</h2>
+  <p class="section-text">
+    <strong>METER</strong> isn't just another rock project — it's a <em>transmission</em>. Born in the tension between crushing guitar distortion and digital manipulation, METER exists at the intersection where <strong>Linkin Park's hybrid theory</strong> meets <strong>Evanescence's gothic weight</strong>, filtered through a modern lens of glitch aesthetics and raw emotional voltage.
+  </p>
+  <p class="section-text" style="margin-top: 1.5rem;">
+    The name says it all. A meter measures current, resistance, signal strength. This project is about <em>measuring the frequency of feeling</em> — and cranking the amplitude until something breaks.
+  </p>
+
+  <div class="identity-grid">
+    <div class="identity-card">
+      <h3>Project</h3>
+      <p>METER</p>
+      <div class="detail">@meter.exe across all platforms</div>
+    </div>
+    <div class="identity-card">
+      <h3>Genre Classification</h3>
+      <p>Alternative / Nu-Metal / Electronic Rock</p>
+      <div class="detail">Post-genre. The algorithm can't categorize this.</div>
+    </div>
+    <div class="identity-card">
+      <h3>Aesthetic</h3>
+      <p>Digital Decay</p>
+      <div class="detail">Glitch art, corrupted signals, red-on-black, broken interfaces. If a crashed computer could scream, it would sound like this.</div>
+    </div>
+    <div class="identity-card">
+      <h3>Frequency</h3>
+      <p>Emerging Signal</p>
+      <div class="detail">Currently building amplitude. The waveform is forming. Early followers are catching the signal before it goes wide.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SONIC DNA ===== -->
+<section>
+  <div class="section-label">002 — Sonic DNA</div>
+  <h2 class="section-title">The bloodline.</h2>
+  <p class="section-text">
+    Every artist carries DNA from the sounds that shaped them. METER's genetic code reads like a <em>playlist from the edge</em> — the heaviness, the atmosphere, the emotional gut-punch.
+  </p>
+
+  <div class="sonic-dna">
+    <div class="dna-strand">
+      <div class="dna-marker">LP</div>
+      <div class="dna-content">
+        <h3>Linkin Park</h3>
+        <p>The hybrid blueprint. Rap-rock aggression meets electronic production. The emotional rawness of Chester's vocals as a north star for what authentic pain sounds like in heavy music.</p>
+      </div>
+    </div>
+    <div class="dna-strand">
+      <div class="dna-marker">EV</div>
+      <div class="dna-content">
+        <h3>Evanescence</h3>
+        <p>Gothic grandeur meets crushing heaviness. Amy Lee proved you could be hauntingly beautiful and absolutely devastating in the same breath. That duality lives in METER's core.</p>
+      </div>
+    </div>
+    <div class="dna-strand">
+      <div class="dna-marker">NIN</div>
+      <div class="dna-content">
+        <h3>Nine Inch Nails</h3>
+        <p>Industrial architecture. The idea that noise itself is an instrument, that digital destruction is a creative act. Trent showed the world what happens when machines have feelings.</p>
+      </div>
+    </div>
+    <div class="dna-strand">
+      <div class="dna-marker">DG</div>
+      <div class="dna-content">
+        <h3>Deftones</h3>
+        <p>Shoegaze-metal atmospherics. The dreamy-to-devastating dynamic range. Proving that heavy music can also be deeply beautiful and textured.</p>
+      </div>
+    </div>
+    <div class="dna-strand">
+      <div class="dna-marker">SP</div>
+      <div class="dna-content">
+        <h3>Spiritbox</h3>
+        <p>The modern torch-bearer. Courtney LaPlante redefined what heavy vocals can be in 2020s rock. The production quality and digital-age sonic design as a contemporary reference point.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== THE MOMENT ===== -->
+<section>
+  <div class="section-label">003 — Cultural Context</div>
+  <h2 class="section-title">The moment<br>is now.</h2>
+  <p class="section-text">
+    Nu-metal and alternative rock are in the middle of a <em>massive resurgence</em>. This isn't nostalgia — it's evolution. The timing for METER couldn't be more precise.
+  </p>
+
+  <div class="comparison">
+    <div class="comp-col">
+      <h3>The 2000s Wave</h3>
+      <ul>
+        <li>Linkin Park's Hybrid Theory</li>
+        <li>Evanescence's Fallen</li>
+        <li>Physical media, MTV era</li>
+        <li>TRL countdowns</li>
+        <li>Mall culture discovery</li>
+        <li>MySpace pages with auto-play</li>
+      </ul>
+    </div>
+    <div class="comp-center">
+      <h3>METER — Now</h3>
+      <ul>
+        <li>Hybrid sound, modern production</li>
+        <li>Gothic weight, digital edge</li>
+        <li>Instagram/TikTok-native visuals</li>
+        <li>Algorithm-driven discovery</li>
+        <li>Glitch aesthetic, .exe culture</li>
+        <li>Direct-to-fan, no gatekeepers</li>
+      </ul>
+    </div>
+    <div class="comp-col">
+      <h3>The 2026 Revival</h3>
+      <ul>
+        <li>Linkin Park reunited, touring</li>
+        <li>Spiritbox headlining festivals</li>
+        <li>Nu-metal playlists trending</li>
+        <li>Gen Z rediscovering heaviness</li>
+        <li>Sleep Token proving darkness sells</li>
+        <li>Short-form video = new MTV</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ===== MANIFESTO ===== -->
+<section>
+  <div class="section-label">004 — Manifesto</div>
+  <h2 class="section-title">Run the<br>program.</h2>
+
+  <div class="manifesto-block">
+    <p class="manifesto-text">
+      We are the <strong>corrupted file</strong> your playlist didn't expect.<br><br>
+      We are the static between stations, the voltage spike that fries the circuit, the error message that <strong>refuses to close</strong>.<br><br>
+      METER doesn't ask for permission to execute. We <strong>run</strong>.<br><br>
+      In a world of polished pop and algorithm-safe content, we are the <strong>unhandled exception</strong>. The signal that doesn't fit the frequency. The .exe your system warns you about — but you run it anyway.<br><br>
+      Because you <strong>feel it</strong>. In your chest. In your teeth. In that place behind your ribs where the screams live.<br><br>
+      <strong>meter.exe is running.</strong>
+    </p>
+  </div>
+</section>
+
+<!-- ===== WAVEFORM ===== -->
+<section>
+  <div class="section-label">005 — Signal Status</div>
+  <h2 class="section-title">Building<br>amplitude.</h2>
+  <p class="section-text">
+    METER is in the <em>signal-building phase</em>. The foundation is being laid — the sound is being forged, the visual identity is crystallizing, and the early adopters are locking in. What comes next is the detonation.
+  </p>
+
+  <div class="waveform-container">
+    <div class="waveform" id="waveform"></div>
+    <div class="waveform-label">// live signal — amplitude increasing</div>
+  </div>
+
+  <div class="timeline">
+    <div class="timeline-item">
+      <div class="timeline-dot"><div class="timeline-dot-inner"></div></div>
+      <div class="timeline-content">
+        <div class="date">Phase 01 — Foundation</div>
+        <h3>Build the signal</h3>
+        <p>Establish sonic identity. Record demos. Define the visual language. The @meter.exe brand takes shape across platforms.</p>
+      </div>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-dot"><div class="timeline-dot-inner"></div></div>
+      <div class="timeline-content">
+        <div class="date">Phase 02 — Transmission</div>
+        <h3>First broadcast</h3>
+        <p>Release initial tracks. Short-form video content with the glitch aesthetic. Let the algorithm find the audience that's been waiting for this sound.</p>
+      </div>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-dot"><div class="timeline-dot-inner"></div></div>
+      <div class="timeline-content">
+        <div class="date">Phase 03 — Amplification</div>
+        <h3>Overload the circuit</h3>
+        <p>Live shows. Collaborations. The signal goes from underground to undeniable. This is where METER becomes a name people can't ignore.</p>
+      </div>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-dot"><div class="timeline-dot-inner"></div></div>
+      <div class="timeline-content">
+        <div class="date">Phase 04 — Critical Mass</div>
+        <h3>System overload</h3>
+        <p>Full project release. Tours. Festival slots. The .exe has infected the mainframe. There's no closing this window.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== CTA ===== -->
+<section class="cta-section">
+  <h2 class="cta-title">Intercept the signal.</h2>
+  <p class="section-text" style="margin: 0 auto 2rem; text-align: center;">
+    Follow @meter.exe. Be there before the algorithm catches up.
+  </p>
+  <div class="cta-links">
+    <a href="https://instagram.com/meter.exe" target="_blank" class="cta-link">Instagram</a>
+  </div>
+</section>
+
+<!-- ===== FOOTER ===== -->
+<footer class="footer">
+  <p class="footer-text">
+    <span>meter.exe</span> — signal active — 2026
+  </p>
+  <p class="footer-text" style="margin-top: 0.5rem; font-size: 0.55rem; color: #222;">
+    research + design by Neo (Matt's AI Agent) 🕶️
+  </p>
+</footer>
+
+<script>
+  // Matrix rain
+  const rain = document.getElementById('matrixRain');
+  const chars = 'METER.EXE01アイウエオカキクケコ>_//::{}[];SIGNAL::FREQ::AMP';
+  const columns = Math.floor(window.innerWidth / 20);
+
+  for (let i = 0; i < columns; i++) {
+    const col = document.createElement('div');
+    col.className = 'matrix-column';
+    col.style.left = (i * 20) + 'px';
+    col.style.animationDuration = (8 + Math.random() * 15) + 's';
+    col.style.animationDelay = (-Math.random() * 20) + 's';
+
+    let text = '';
+    for (let j = 0; j < 50; j++) {
+      text += chars[Math.floor(Math.random() * chars.length)] + '\n';
+    }
+    col.textContent = text;
+    rain.appendChild(col);
+  }
+
+  // Waveform
+  const waveform = document.getElementById('waveform');
+  const barCount = 80;
+  for (let i = 0; i < barCount; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'waveform-bar';
+    const height = 10 + Math.random() * 60;
+    bar.style.height = height + 'px';
+    bar.style.animationDelay = (i * 0.05) + 's';
+    waveform.appendChild(bar);
+  }
+
+  // Scroll reveal
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.style.animation = 'fade-up 0.8s ease forwards';
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('section').forEach(section => {
+    section.style.opacity = '0';
+    section.style.transform = 'translateY(40px)';
+    observer.observe(section);
+  });
+</script>
+
+</body>
+</html>
